@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "IronLog",
+    "slug": "ironlog-workout-tracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "ironlog",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ironlog.tracker"
+    },
+    "android": {
+      "package": "com.ironlog.tracker"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-asset",
+      "expo-font",
+      "expo-sharing",
+      "expo-status-bar"
+    ]
+  }
+}

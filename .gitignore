@@ -33,3 +33,55 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# OSX
+.DS_Store
+
+# Xcode / iOS
+build/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata
+*.xccheckout
+*.moved-aside
+DerivedData
+*.hmap
+*.ipa
+*.xcuserstate
+**/.xcode.env.local
+ios/Pods/
+
+# Android / IntelliJ
+build/
+.idea
+.gradle
+local.properties
+*.iml
+*.hprof
+.cxx/
+*.keystore
+!debug.keystore
+
+# Node / Metro
+node_modules/
+npm-debug.log
+yarn-error.log
+.metro-health-check*
+
+# Environment & Secrets
+.env
+.env*.local
+
+# Testing & Coverage
+coverage/
+
+# Expo (uncomment if using Expo)
+.expo/
+dist/
+web-build/
