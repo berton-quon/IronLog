@@ -338,10 +338,10 @@ export async function upsertExercisesCatalog(items: Exercise[]): Promise<number>
 
       if (existingId) {
         if (ex.images && ex.images.length > 0) {
-          await db.runAsync('UPDATE exercises SET images_json = ? WHERE id = ?', [
-            imagesJson,
-            existingId,
-          ]);
+          await db.runAsync(
+            'UPDATE exercises SET images_json = ?, instructions = CASE WHEN length(?) > length(instructions) THEN ? ELSE instructions END WHERE id = ?',
+            [imagesJson, ex.instructions, ex.instructions, existingId]
+          );
         }
       } else {
         await db.runAsync(

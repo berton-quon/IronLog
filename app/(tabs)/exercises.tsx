@@ -84,7 +84,11 @@ export default function ExercisesScreen() {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<'All' | MuscleGroup>('All');
   const [equipment, setEquipment] = useState<'All' | EquipmentType>('All');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
   const [syncing, setSyncing] = useState(false);
 
   const loadExercises = () => {
@@ -214,14 +218,14 @@ export default function ExercisesScreen() {
         initialNumToRender={20}
         maxToRenderPerBatch={25}
         windowSize={7}
-        removeClippedSubviews
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         renderItem={({ item }) => {
-          const isOpen = expandedId === item.id;
+          const isOpen = Boolean(expandedIds[item.id]);
           const hasPhotos = Boolean(item.images && item.images.length > 0);
           return (
             <Pressable
               style={styles.row}
-              onPress={() => setExpandedId(isOpen ? null : item.id)}
+              onPress={() => toggleExpand(item.id)}
             >
               <View style={styles.rowHeader}>
                 <Text style={styles.name}>{item.name}</Text>

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -31,6 +32,21 @@ import {
   fromDisplayWeight,
   toDisplayWeight,
 } from '../../src/utils/units';
+
+function formatInstructionSteps(raw: string): string[] {
+  const cleaned = raw.trim();
+  if (!cleaned) return [];
+  const byLine = cleaned
+    .split(/\r?\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (byLine.length > 1) return byLine;
+  const bySentence = cleaned
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return bySentence.length > 0 ? bySentence : [cleaned];
+}
 
 interface SetRowState {
   id: string;
@@ -65,6 +81,10 @@ export default function ActiveWorkoutScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [swapBlockIdx, setSwapBlockIdx] = useState<number | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
+
+  // Inline Exercise Guide expand/collapse state
+  const [expandedGuides, setExpandedGuides] = useState<Record<string, boolean>>({});
+  const [failedImgUrls, setFailedImgUrls] = useState<Record<string, boolean>>({});
 
   // Plate Calculator Modal
   const [plateModalVisible, setPlateModalVisible] = useState(false);
@@ -128,6 +148,16 @@ export default function ActiveWorkoutScreen() {
     }
     load().catch(console.error);
   }, [routineId, defaultWeight, settings.weightUnit]);
+
+  const catalogById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
+
+  const getExerciseInfo = (exerciseId: string, fallbackName: string): Exercise | undefined =>
+    catalogById.get(exerciseId) ??
+    catalog.find((e) => e.name.toLowerCase().trim() === fallbackName.toLowerCase().trim());
+
+  const toggleGuide = (blockKey: string) => {
+    setExpandedGuides((prev) => ({ ...prev, [blockKey]: !prev[blockKey] }));
+  };
 
   const filteredCatalog = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -416,12 +446,29 @@ export default function ActiveWorkoutScreen() {
           </View>
         ) : (
           <>
-            {blocks.map((block, bIdx) => (
-              <View key={block.sets[0]?.id ?? `${block.exerciseId}_${bIdx}`} style={styles.block}>
+            {blocks.map((block, bIdx) => {
+              const blockKey = block.sets[0]?.id ?? `${block.exerciseId}_${bIdx}`;
+              const isGuideOpen = Boolean(expandedGuides[blockKey]);
+              const exInfo = isGuideOpen ? getExerciseInfo(block.exerciseId, block.exerciseName) : undefined;
+              const validImgs =
+                exInfo?.images?.filter((u) => !failedImgUrls[u]).slice(0, 2) ?? [];
+
+              return (
+              <View key={blockKey} style={styles.block}>
                 <View style={styles.blockHeader}>
-                  <Text style={styles.exTitle} numberOfLines={2}>
-                    {block.exerciseName}
-                  </Text>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={styles.exTitle} numberOfLines={2}>
+                      {block.exerciseName}
+                    </Text>
+                    <Pressable
+                      style={[styles.guideBtn, isGuideOpen && styles.guideBtnActive]}
+                      onPress={() => toggleGuide(blockKey)}
+                    >
+                      <Text style={[styles.guideBtnText, isGuideOpen && styles.guideBtnTextActive]}>
+                        {isGuideOpen ? 'Hide' : 'Guide'}
+                      </Text>
+                    </Pressable>
+                  </View>
                   <View style={styles.blockActions}>
                     <Pressable
                       style={[styles.orderBtn, bIdx === 0 && styles.orderBtnDisabled]}
@@ -445,6 +492,64 @@ export default function ActiveWorkoutScreen() {
                     </Pressable>
                   </View>
                 </View>
+
+                {isGuideOpen && (
+                  <ScrollView
+                    style={styles.inlineGuideBox}
+                    contentContainerStyle={{ paddingBottom: 10 }}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator
+                  >
+                    {exInfo ? (
+                      <>
+                        <Text style={styles.guideMeta}>
+                          {exInfo.primaryMuscle || exInfo.muscleGroup} · {exInfo.equipment}
+                        </Text>
+                        {validImgs.length > 0 && (
+                          <View style={styles.guideGalleryRow}>
+                            {validImgs.map((uri, idx) => (
+                              <View key={uri} style={styles.guideGalleryCard}>
+                                <Image
+                                  source={{ uri }}
+                                  style={styles.guideImg}
+                                  resizeMode="cover"
+                                  onError={() =>
+                                    setFailedImgUrls((prev) => ({ ...prev, [uri]: true }))
+                                  }
+                                />
+                                <Text style={styles.guideImgCaption}>
+                                  {idx === 0 ? 'Start' : 'Finish'}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                        <View style={styles.guideStepsList}>
+                          {formatInstructionSteps(exInfo.instructions).map((step, sIdx) => {
+                            const isTip = /^(tip|caution|note):/i.test(step);
+                            return (
+                              <View
+                                key={sIdx}
+                                style={[styles.guideStepRow, isTip && styles.guideTipRow]}
+                              >
+                                <Text style={[styles.guideStepNum, isTip && styles.guideTipNum]}>
+                                  {isTip ? '★' : `${sIdx + 1}.`}
+                                </Text>
+                                <Text style={[styles.guideStepText, isTip && styles.guideTipText]}>
+                                  {step}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </>
+                    ) : (
+                      <Text style={styles.guideMeta}>
+                        No instructions found in the local library for this exercise.
+                      </Text>
+                    )}
+                  </ScrollView>
+                )}
                 <View style={styles.setHeader}>
                   <Text style={[styles.colHeader, { width: 28 }]}>Set</Text>
                   <Text style={[styles.colHeader, { width: 68 }]}>Prev</Text>
@@ -486,7 +591,8 @@ export default function ActiveWorkoutScreen() {
                   <Text style={styles.addSetText}>+ Add Set</Text>
                 </Pressable>
               </View>
-            ))}
+              );
+            })}
 
             <Pressable style={styles.addExBtn} onPress={openPickerForAdd}>
               <Text style={styles.addExText}>+ Add Exercise</Text>
@@ -571,6 +677,7 @@ export default function ActiveWorkoutScreen() {
           </View>
         </View>
       </Modal>
+
     </View>
   );
 }
@@ -678,6 +785,53 @@ function createStyles(theme: ThemePalette) {
     justifyContent: 'center',
   },
   removeExText: { color: theme.danger, fontSize: 13, fontWeight: '700' },
+  guideBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: theme.cardAlt,
+    borderWidth: 1,
+    borderColor: theme.primary,
+  },
+  guideBtnActive: {
+    backgroundColor: theme.primaryDark,
+  },
+  guideBtnText: { color: theme.primarySoftText, fontSize: 11, fontWeight: '700' },
+  guideBtnTextActive: { color: theme.primaryText },
+  inlineGuideBox: {
+    backgroundColor: theme.bg,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    maxHeight: 230,
+  },
+  guideMeta: { color: theme.textMuted, fontSize: 12, marginTop: 2 },
+  guideGalleryRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  guideGalleryCard: { flex: 1, alignItems: 'center' },
+  guideImg: {
+    width: '100%',
+    height: 130,
+    borderRadius: 10,
+    backgroundColor: theme.bg,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  guideImgCaption: { color: theme.textMuted, fontSize: 11, marginTop: 4 },
+  guideStepsList: { gap: 8 },
+  guideStepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  guideStepNum: { color: theme.primarySoftText, fontSize: 13, fontWeight: '700', width: 20 },
+  guideStepText: { color: theme.textSecondary, fontSize: 13, lineHeight: 19, flex: 1 },
+  guideTipRow: {
+    backgroundColor: theme.cardAlt,
+    borderRadius: 8,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  guideTipNum: { color: theme.success },
+  guideTipText: { color: theme.text, fontWeight: '500' },
   swapText: { color: '#FBBF24', fontSize: 13, fontWeight: '600' },
   setHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, gap: 6 },
   colHeader: { color: theme.textMuted, fontSize: 12, fontWeight: '600' },
